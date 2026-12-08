@@ -1,0 +1,46 @@
+name: Günlük tahmin
+on:
+  schedule:
+    - cron: "43 15 * * *"   # her gün 18:43 (İstanbul)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [forecast.py, requirements.txt, .github/workflows/tahmin.yml]
+permissions:
+  contents: write
+concurrency:
+  group: tahmin
+  cancel-in-progress: false
+jobs:
+  tahmin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Kütüphaneleri kur
+        run: pip install -r requirements.txt
+      - name: Model önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-timesfm-3.0-pytorch-v1
+      - name: Tahminleri hesapla
+        run: |
+          mkdir -p out
+          python forecast.py out/tahmin.json
+      - name: veri dalına yayınla (Netlify'ı tetiklemez)
+        run: |
+          cd out
+          printf '[build]\n  ignore = "exit 0"\n' > netlify.toml
+          git init -q -b veri
+          git config user.name "tahmin-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Tahmin: $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" veri
+      - name: jsDelivr önbelleğini temizle
+        run: curl -s -m 20 "https://purge.jsdelivr.net/gh/${{ github.repository }}@veri/tahmin.json" || true

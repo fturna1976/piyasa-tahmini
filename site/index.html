@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tahmin">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Piyasa Tahmini</title>
+<style>
+:root{
+  --bg:#0f172a;--card:#1e293b;--line:#334155;--muted:#94a3b8;--text:#e2e8f0;--hi:#f8fafc;
+  --blue:#3b82f6;--blue2:#60a5fa;--up:#22c55e;--down:#f87171;--warn:#fbbf24;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 14px)}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+h1{font-size:20px;margin:0;color:var(--hi);letter-spacing:-.2px}
+.upd{font-size:12px;color:var(--muted);text-align:right}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:0 -14px 12px;padding-left:14px;padding-right:14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.big{font-size:28px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums;line-height:1.15}
+.mid{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.chg{font-size:15px;font-weight:600}
+.range{margin-top:10px;font-size:14px;color:var(--muted)}
+.range b{color:var(--text);font-variant-numeric:tabular-nums}
+.slider{margin-top:14px}
+.slider .top{display:flex;justify-content:space-between;font-size:14px}
+.slider .top b{color:var(--hi)}
+input[type=range]{width:100%;margin:10px 0 2px;accent-color:var(--blue);height:28px}
+.presets{display:flex;gap:6px;margin-top:4px}
+.presets button{flex:1;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;padding:6px 0;font-size:13px}
+.presets button.on{color:#fff;border-color:var(--blue2)}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.tip{font-size:13px;color:var(--muted);min-height:20px;margin-top:6px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.bt h3{margin:0 0 10px;font-size:15px;color:var(--hi)}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:14px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:5px}
+.verdict{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:14px}
+.verdict.good{background:rgba(34,197,94,.12);color:#86efac}
+.verdict.bad{background:rgba(248,113,113,.12);color:#fca5a5}
+.small{font-size:12px;color:var(--muted);margin-top:10px}
+.note{font-size:12px;color:var(--muted);line-height:1.5;padding:0 4px}
+.err{color:var(--warn);padding:30px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📊 Piyasa Tahmini</h1>
+    <div class="upd" id="upd">yükleniyor…</div>
+  </header>
+  <div class="chips" id="chips"></div>
+  <div id="main"><div class="err" id="loading">Tahminler yükleniyor…</div></div>
+  <p class="note">TimesFM 3.0 (Google) ile her akşam yeniden hesaplanır. Bu bir istatistiksel tahmindir, yatırım tavsiyesi değildir. Kur ve kripto fiyatlarını hiçbir model güvenilir biçimde bilemez; aralığın genişliği belirsizliği gösterir. Aşağıdaki geçmiş testi modelin o varlıkta gerçekten işe yarayıp yaramadığını gösterir.</p>
+</div>
+<script>
+const SRC=[
+  'https://raw.githubusercontent.com/fturna1976/piyasa-tahmini/veri/tahmin.json',
+  'https://cdn.jsdelivr.net/gh/fturna1976/piyasa-tahmini@veri/tahmin.json'
+];
+const $=s=>document.querySelector(s);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let D=null, A=null, H=+(ls.get('h')||30);
+
+function fmt(x,unit){
+  const a=Math.abs(x), d=a>=10000?0:a>=10?2:4;
+  const s=x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+  return unit==='$'?'$'+s:(unit?s+' '+unit:s);
+}
+const pct=x=>(x>=0?'+':'−')+'%'+Math.abs(x).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const dt=s=>{const [y,m,d]=s.split('-');return `${d}.${m}.${y}`};
+const dtShort=s=>{const [y,m,d]=s.split('-');return `${d}.${m}`};
+
+async function load(){
+  for(const u of SRC){
+    try{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();ls.set('cache',JSON.stringify(j));return j}}catch(e){}
+  }
+  const c=ls.get('cache'); if(c) return JSON.parse(c);
+  throw new Error('veri yok');
+}
+
+function chips(){
+  $('#chips').innerHTML=D.assets.map(a=>`<button class="chip${a===A?' on':''}" data-k="${a.key}">${a.name}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{A=D.assets.find(a=>a.key===b.dataset.k);ls.set('a',A.key);chips();render()});
+}
+
+function render(){
+  const a=A, unit=a.unit, q=a.fc.q, n=a.fc.d.length;
+  H=Math.max(5,Math.min(n,H));
+  const i=H-1, last=a.hist.v[a.hist.v.length-1], med=q[4][i], lo=q[0][i], hi=q[8][i];
+  const ch=(med/last-1)*100, step=a.crypto?'gün':'iş günü';
+  const btKey=Object.keys(a.backtest).map(Number).sort((x,y)=>Math.abs(x-H)-Math.abs(y-H))[0];
+  const bt=btKey?a.backtest[btKey]:null;
+  $('#main').innerHTML=`
+  <div class="card">
+    <div class="row">
+      <div><div class="lbl">Son · ${dt(a.hist.d[a.hist.d.length-1])}</div><div class="big">${fmt(last,unit)}</div></div>
+      <div style="text-align:right"><div class="lbl">Tahmin · ${dt(a.fc.d[i])}</div>
+        <div class="mid">${fmt(med,unit)}</div>
+        <div class="chg" style="color:${ch>=0?'var(--up)':'var(--down)'}">${pct(ch)}</div></div>
+    </div>
+    <div class="range">%80 olasılıkla <b>${fmt(lo,unit)}</b> ile <b>${fmt(hi,unit)}</b> arasında</div>
+    <div class="slider">
+      <div class="top"><span>Ne kadar ileri?</span><b id="hl">${H} ${step}</b></div>
+      <input type="range" id="h" min="5" max="${n}" value="${H}">
+      <div class="presets">${[5,20,60,120].filter(p=>p<=n).map(p=>`<button data-p="${p}" class="${p===H?'on':''}">${p}</button>`).join('')}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div id="chart"></div>
+    <div class="tip" id="tip">Grafiğe dokunup kaydırarak değerleri görebilirsin.</div>
+    <div class="legend"><span><i style="background:#cbd5e1"></i>Geçmiş</span><span><i style="background:var(--blue2)"></i>Tahmin (orta)</span><span><i style="background:rgba(59,130,246,.45)"></i>%60 aralık</span><span><i style="background:rgba(59,130,246,.2)"></i>%80 aralık</span></div>
+  </div>
+  ${bt?btCard(bt,btKey,step):''}
+  `;
+  const r=$('#h');
+  r.oninput=()=>{H=+r.value;$('#hl').textContent=H+' '+step;};
+  r.onchange=()=>{ls.set('h',H);render()};
+  document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{H=+b.dataset.p;ls.set('h',H);render()});
+  chart();
+}
+
+function btCard(b,h,step){
+  const mx=Math.max(b.model,b.naive)*1.1||1, good=b.model<b.naive;
+  return `<div class="card bt"><h3>Geçmiş testi · ${h} ${step} ileri</h3>
+  <div class="bars">
+    <span>Model hatası</span><div class="bar"><span style="width:${b.model/mx*100}%;background:var(--blue2)"></span></div><b>%${b.model.toLocaleString('tr-TR')}</b>
+    <span>"Aynı kalır" hatası</span><div class="bar"><span style="width:${b.naive/mx*100}%;background:#cbd5e1"></span></div><b>%${b.naive.toLocaleString('tr-TR')}</b>
+  </div>
+  <div class="verdict ${good?'good':'bad'}">${good
+    ?'Bu varlıkta model, "fiyat aynı kalır" varsayımından daha isabetli çıktı.'
+    :'Bu varlıkta model, basit "fiyat aynı kalır" varsayımını geçemedi. Orta çizgiye değil, aralığa bakmak daha doğru.'}</div>
+  <div class="small">Geçmişte ${b.n} farklı noktadan denendi · Yön isabeti ${b.hit}/${b.n} · Gerçek değer %80 aralığın içinde: ${b.inside}/${b.n}</div>
+  </div>`;
+}
+
+function chart(){
+  const a=A, q=a.fc.q;
+  const nh=Math.min(a.hist.v.length, Math.max(60, Math.round(H*1.6)));
+  const hv=a.hist.v.slice(-nh), hd=a.hist.d.slice(-nh);
+  const f=k=>q[k].slice(0,H), fd=a.fc.d.slice(0,H);
+  const W=560,Ht=300,pl=8,pr=58,pt=12,pb=26, N=nh+H;
+  const all=[...hv,...f(0),...f(8)], mn=Math.min(...all), mx=Math.max(...all), pad=(mx-mn)*.06||1;
+  const y0=Math.max(0,mn-pad),y1=mx+pad;
+  const X=i=>pl+(i/(N-1))*(W-pl-pr), Y=v=>pt+(1-(v-y0)/(y1-y0))*(Ht-pt-pb);
+  const path=(arr,off)=>arr.map((v,i)=>(i?'L':'M')+X(i+off).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  const band=(lo,hi)=>{const L=[hv[nh-1],...lo],U=[hv[nh-1],...hi];
+    return 'M'+U.map((v,i)=>X(i+nh-1).toFixed(1)+' '+Y(v).toFixed(1)).join('L')+'L'+L.slice().reverse().map((v,i)=>X(nh-1+L.length-1-i).toFixed(1)+' '+Y(v).toFixed(1)).join('L')+'Z'};
+  const ticks=[];for(let k=0;k<=4;k++){const v=y0+(y1-y0)*k/4;ticks.push(v)}
+  const unit=a.unit, rg=y1-y0, tl=v=>{const a=Math.abs(v),o={maximumFractionDigits:2};if(a>=1e6)return (v/1e6).toLocaleString('tr-TR',o)+' Mn';if(a>=1e4)return (v/1e3).toLocaleString('tr-TR',{maximumFractionDigits:1})+' B';return v.toLocaleString('tr-TR',{maximumFractionDigits:rg<5?2:rg<50?1:0})};
+  const xl=[[0,hd[0]],[nh-1,hd[nh-1]],[N-1,fd[H-1]]];
+  $('#chart').innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" id="svg">
+    ${ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#334155" stroke-width="1"/><text x="${W-pr+6}" y="${Y(v)+4}" fill="#94a3b8" font-size="12">${tl(v)}</text>`).join('')}
+    <line x1="${X(nh-1)}" x2="${X(nh-1)}" y1="${pt}" y2="${Ht-pb}" stroke="#475569" stroke-dasharray="3 4"/>
+    <path d="${band(f(0),f(8))}" fill="rgba(59,130,246,.2)"/>
+    <path d="${band(f(1),f(7))}" fill="rgba(59,130,246,.35)"/>
+    <path d="${path(hv,0)}" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+    <path d="${path([hv[nh-1],...f(4)],nh-1)}" fill="none" stroke="#60a5fa" stroke-width="2.5"/>
+    ${xl.map(([i,d],k)=>`<text x="${X(i)}" y="${Ht-6}" fill="#94a3b8" font-size="12" text-anchor="${k===0?'start':k===2?'end':'middle'}">${dtShort(d)}</text>`).join('')}
+    <g id="cur" style="display:none"><line id="cl" y1="${pt}" y2="${Ht-pb}" stroke="#f8fafc" stroke-width="1"/><circle id="cc" r="4.5" fill="#f8fafc"/></g>
+    <rect x="0" y="0" width="${W}" height="${Ht}" fill="transparent" id="hit"/>
+  </svg>`;
+  const svg=$('#svg'), hit=$('#hit');
+  const move=e=>{
+    const p=(e.touches?e.touches[0]:e), r=svg.getBoundingClientRect();
+    const x=(p.clientX-r.left)/r.width*W;
+    let i=Math.round((x-pl)/(W-pl-pr)*(N-1)); i=Math.max(0,Math.min(N-1,i));
+    let d,v,txt;
+    if(i<nh){d=hd[i];v=hv[i];txt=`${dt(d)} · ${fmt(v,unit)}`}
+    else{const j=i-nh;d=fd[j];v=q[4][j];txt=`${dt(d)} · tahmin ${fmt(v,unit)} (aralık ${fmt(q[0][j],unit)} – ${fmt(q[8][j],unit)})`}
+    $('#cur').style.display='';$('#cl').setAttribute('x1',X(i));$('#cl').setAttribute('x2',X(i));
+    $('#cc').setAttribute('cx',X(i));$('#cc').setAttribute('cy',Y(v));$('#tip').textContent=txt;
+  };
+  hit.addEventListener('pointermove',move);hit.addEventListener('pointerdown',move);
+  hit.addEventListener('touchmove',move,{passive:true});
+}
+
+load().then(j=>{
+  D=j; A=D.assets.find(a=>a.key===ls.get('a'))||D.assets[0];
+  const u=new Date(D.updated);
+  $('#upd').innerHTML='Güncelleme<br>'+u.toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  chips(); render();
+}).catch(()=>{$('#main').innerHTML='<div class="err">Tahmin verisine ulaşılamadı. İnternet bağlantını kontrol edip sayfayı yenile.</div>';$('#upd').textContent=''});
+</script>
+</body>
+</html>
