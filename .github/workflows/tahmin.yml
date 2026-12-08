@@ -1,11 +1,9 @@
 name: Günlük tahmin
 on:
-  schedule:
-    - cron: "43 15 * * *"   # her gün 18:43 (İstanbul)
+  # Otomatik çalışma durduruldu (8 Ara 2026). Yeniden açmak için:
+  # schedule:
+  #   - cron: "43 15 * * *"   # her gün 18:43 (İstanbul)
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [forecast.py, requirements.txt, .github/workflows/tahmin.yml]
 permissions:
   contents: write
 concurrency:
